@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#050507">
+<title>Eric de Rooij</title>
+
+<style>
+html,body{
+  margin:0;
+  padding:0;
+  overflow:hidden;
+  background:#050507;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;
+  color:#fff;
+}
+
+canvas{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  display:block;
+}
+
+.overlay{
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  text-align:center;
+  pointer-events:none;
+}
+
+.name{
+  font-size:52px;
+  font-weight:600;
+  letter-spacing:-1px;
+}
+
+.company{
+  margin-top:12px;
+  font-size:22px;
+  opacity:0.75;
+}
+
+.details{
+  margin-top:40px;
+  font-size:18px;
+  line-height:2;
+  opacity:0.9;
+}
+</style>
+</head>
+
+<body>
+
+<div class="overlay">
+  <div class="name">Eric de Rooij</div>
+  <div class="company">de Rooij Optics BV</div>
+  <div class="details">
+    BE1030345381<br>
+    Dorpsstraat 28, 2990 Wuustwezel<br>
+    +32499148432
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+
+/* ===== RENDERER ===== */
+
+const renderer = new THREE.WebGLRenderer({
+  antialias:true,
+  alpha:false,
+  powerPreference:"high-performance"
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+/* ===== SCENE ===== */
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050507);
+
+const camera = new THREE.PerspectiveCamera(
+  45,
+  window.innerWidth/window.innerHeight,
+  0.1,
+  100
+);
+
+camera.position.z = 4;
+
+/* ===== LIGHTING ===== */
+
+const hemi = new THREE.HemisphereLight(0xffffff,0x111122,1.2);
+scene.add(hemi);
+
+const dir = new THREE.DirectionalLight(0xffffff,1.5);
+dir.position.set(5,5,5);
+scene.add(dir);
+
+/* ===== TITANIUM PLANE ===== */
+
+const geometry = new THREE.PlaneGeometry(10,6,200,200);
+
+/* Procedural brushed normal map */
+
+function generateNormalTexture(){
+  const size = 256;
+  const data = new Uint8Array(size*size*3);
+
+  for(let i=0;i<size*size;i++){
+    const stride = i*3;
+    const noise = Math.random()*20;
+    data[stride] = 128+noise;
+    data[stride+1] = 128;
+    data[stride+2] = 255;
+  }
+
+  const texture = new THREE.DataTexture(
+    data,size,size,THREE.RGBFormat
+  );
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(20,1);
+  texture.needsUpdate = true;
+
+  return texture;
+}
+
+const material = new THREE.MeshStandardMaterial({
+  color:0x2a2a33,
+  metalness:1,
+  roughness:0.35,
+  normalMap:generateNormalTexture(),
+  normalScale:new THREE.Vector2(0.3,0.1)
+});
+
+const mesh = new THREE.Mesh(geometry,material);
+scene.add(mesh);
+
+/* ===== MOTION ===== */
+
+let targetX=0,targetY=0;
+let currentX=0,currentY=0;
+
+function animate(){
+  requestAnimationFrame(animate);
+
+  currentX += (targetX-currentX)*0.08;
+  currentY += (targetY-currentY)*0.08;
+
+  mesh.rotation.y = currentX;
+  mesh.rotation.x = currentY;
+
+  renderer.render(scene,camera);
+}
+
+animate();
+
+/* ===== GYRO ===== */
+
+function enableGyro(){
+  if(typeof DeviceOrientationEvent!=="undefined" &&
+     typeof DeviceOrientationEvent.requestPermission==="function"){
+    DeviceOrientationEvent.requestPermission()
+      .then(res=>{
+        if(res==="granted"){
+          window.addEventListener("deviceorientation",e=>{
+            targetX = e.gamma * 0.01;
+            targetY = e.beta * 0.01;
+          });
+        }
+      });
+  } else {
+    window.addEventListener("deviceorientation",e=>{
+      targetX = e.gamma * 0.01;
+      targetY = e.beta * 0.01;
+    });
+  }
+}
+
+document.body.addEventListener("click",enableGyro);
+
+/* ===== DESKTOP ===== */
+
+window.addEventListener("mousemove",e=>{
+  targetX = (e.clientX/window.innerWidth-0.5)*0.8;
+  targetY = (e.clientY/window.innerHeight-0.5)*0.8;
+});
+
+/* ===== RESIZE ===== */
+
+window.addEventListener("resize",()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+</script>
+
+</body>
+</html>
